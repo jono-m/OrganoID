@@ -33,6 +33,24 @@ def ImagesToHeatmaps(images: np.ndarray):
     print("Done.")
     return heatmaps
 
+def _LoadOverlayFont(fontSize: int):
+    """
+    Load a font for drawing organoid ID labels on overlay/labeled images.
+
+    This tries a few common name variants, then falls back to Pillow's
+    built-in default font, so label overlays never hard-crash the pipeline
+    over a missing or mis-cased font file.
+    """
+    for name in ("arial.ttf", "Arial.ttf", "DejaVuSans.ttf", "LiberationSans-Regular.ttf"):
+        try:
+            return ImageFont.truetype(name, fontSize)
+        except OSError:
+            continue
+    try:
+        return ImageFont.load_default(size=fontSize)  # Pillow >= 10.1
+    except TypeError:
+        return ImageFont.load_default()
+
 
 def LabeledImagesToColoredImages(images: np.ndarray, colors=None, fontSize=0):
     if colors is None:
@@ -48,7 +66,7 @@ def LabeledImagesToColoredImages(images: np.ndarray, colors=None, fontSize=0):
     colorized = colorMap[images]
 
     if fontSize > 0:
-        font = ImageFont.truetype("arial.ttf", fontSize)
+        font = _LoadOverlayFont(fontSize)
         for i in range(images.shape[0]):
             image = Image.fromarray(colorized[i])
             drawer = ImageDraw.Draw(image)
@@ -151,7 +169,7 @@ def LoadPILImages(source: Union[pathlib.Path, List[pathlib.Path]]) -> List[Image
 def DrawRegionsOnImages(labeledImages: np.ndarray, images: np.ndarray,
                         textColor: Tuple[int, int, int],
                         fontSize: int, overlayColor: Tuple[int, int, int]):
-    font = ImageFont.truetype("arial.ttf", fontSize)
+    font = _LoadOverlayFont(fontSize)
     images = np.repeat(images[:, :, :, None], 3, axis=-1)
     outlined = np.zeros(images.shape[:-1], dtype=bool)
     for i in range(images.shape[0]):
